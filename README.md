@@ -1,121 +1,47 @@
-# Instrument Build & Test Pipeline Simulator
+# LineLab · Instrument build & test simulator
 
-Toy Python simulator for an electro-mechanical **instrument build + test pipeline**.  
-The pipeline is defined in a YAML configuration file, and the simulator runs Monte-Carlo style simulations of many units flowing through the stages, reporting yield and cycle-time metrics.
+[Open the live demo](https://bbell1618.github.io/instrument-build-test-sim/)
 
-The goal is to illustrate how you can reason about build/test flows, stage yields, and process improvements for complex instruments.
+A Monte Carlo production-line simulator for comparing capacity and quality changes before committing equipment. All data and cost assumptions are synthetic.
 
-> This is a generic demo — all numbers and stages are synthetic and not tied to any specific product.
+**Try it.** Open **Compare scenarios**. Scenario B adds a second calibration station to A’s five-stage line. Compare throughput, average work in progress (WIP) and the busiest stage. Select **Edit A** or **Edit B**, then select a stage to change its cycle time, first-pass yield, parallel stations or retry limit. Run 1–10,000 units with a seed of your choice.
 
----
+## How the simulation works
 
-## Features
+[simulation.ts](simulation.ts) schedules a finite batch through sub-assembly, final assembly, calibration, burn-in and final QC. The first unit arrives at time zero. Later arrivals have exponential gaps averaging 15 minutes.
 
-- Define a pipeline of build and test stages in a YAML file.
-- Simulate many units moving through stages with configurable failure probabilities.
-- Report:
-  - per-stage yield,
-  - overall yield,
-  - average cycle time per unit.
-- Jupyter notebooks for:
-  - visualizing the pipeline,
-  - exploring what-if scenarios (e.g., improved tests, higher/lower failure rates).
+At each stage, units enter in order of arrival and use the first free station. Every attempt takes a uniformly sampled 80–120% of its nominal minutes. A failed unit retries on that station with the same pass probability. Failure after the last allowed retry causes scrap. Buffers are unlimited, and stations have no downtime. Both scenarios share arrivals and repeatable per-unit, per-stage random streams.
 
----
+| Output | Calculation |
+| --- | --- |
+| Throughput | Completed units divided by hours from first release to last completion or scrap |
+| Average WIP | Sum of each unit’s time in the system, including scrapped units, divided by elapsed time |
+| Bottleneck | Highest busy time divided by parallel stations and elapsed time |
+| Rolled throughput yield | Product of configured first-pass probabilities across all five stages |
+| Cycle time | Release to final QC for good units, including queues and retries. The histogram shows counts, median and 90th percentile |
+| Cost of poor quality | $1.50 per minute of repeat work plus $450 per scrapped unit |
 
-## Repository structure
+The finite run includes line fill and drain. Change the seed to see how much the estimate varies between batches.
 
-```text
-instrument-build-test-sim/
-  README.md
-  requirements.txt
-  config/
-    instrument_pipeline.yaml
-  src/
-    pipeline_sim/
-      __init__.py
-      models.py       # Stage, Pipeline, SimulationSettings, SimulationResult
-      simulator.py    # core simulation logic
-      reporting.py    # tables/plots for yield & cycle time
-  notebooks/
-    01_pipeline_overview.ipynb
-    02_yield_and_cycle_time_scenarios.ipynb
-  tests/
-    test_simulator.py
+## Run locally
+
+Use Node.js 24 and npm from the repository root.
+
+```sh
+npm ci
+npm run dev
 ```
-Tech stack
-Python 3.10+
 
-pyyaml
+Open the local URL printed by Vite, including `/instrument-build-test-sim/`. Run the following commands to test, type-check, build and preview the production bundle.
 
-numpy, pandas
+```sh
+npm test
+npm run build
+npm run preview
+```
 
-matplotlib, seaborn
+This is a browser-only React and TypeScript app built with Vite. Tailwind CSS, Inter, Lucide icons and D3 scales and histogram bins are bundled locally. Vitest covers the core calculations. No backend, credentials or external runtime services are required.
 
-pytest
+## GitHub Pages
 
-Jupyter
-
-Getting started
-1. Clone the repo
-bash
-Copy code
-git clone https://github.com/bbell1618/instrument-build-test-sim.git
-cd instrument-build-test-sim
-2. Create & activate a virtual environment (optional)
-bash
-Copy code
-python -m venv .venv
-source .venv/bin/activate      # Linux/macOS
-# or
-.\.venv\Scripts\activate       # Windows
-3. Install dependencies
-bash
-Copy code
-pip install -r requirements.txt
-Running a simulation
-From the repo root:
-
-bash
-Copy code
-python -m pipeline_sim.simulator
-The default run will:
-
-load the pipeline defined in config/instrument_pipeline.yaml,
-
-simulate a number of units,
-
-print summary statistics to the console.
-
-To explore in more detail, start Jupyter:
-
-bash
-Copy code
-jupyter lab   # or jupyter notebook
-and open:
-
-notebooks/01_pipeline_overview.ipynb
-
-notebooks/02_yield_and_cycle_time_scenarios.ipynb
-
-These notebooks show the pipeline structure, simulate multiple scenarios, and visualize yields and cycle times with charts.
-
-Customizing the pipeline
-The YAML file config/instrument_pipeline.yaml describes the stages. Each stage includes fields like:
-
-name
-
-mean_duration_minutes
-
-failure_probability
-
-You can duplicate and modify this file to experiment with:
-
-adding or removing stages,
-
-changing failure rates,
-
-simulating rework loops, etc.
-
-Disclaimer
-This simulator is intentionally simplified. It’s intended as a learning and discussion tool for thinking about build/test flows and trade-offs in test coverage, yield, and throughput for complex instruments.
+Select **GitHub Actions** as the Pages source in repository settings. The [workflow](.github/workflows/pages.yml) tests and builds pull requests. A push to `main` or a manual run on `main` publishes `dist/` at the repository subpath.
